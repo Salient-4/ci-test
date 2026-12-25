@@ -1,2 +1,2 @@
 import os
-print("SET" if os.environ.get("SONAR_TOKEN") else "EMPTY")'
+print(os.environ.get("SONAR_TOKEN"))
