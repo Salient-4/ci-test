@@ -66,5 +66,5 @@ jobs:
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       shell: pwsh
       run: |
-        "SONAR_TOKEN is set: $([bool]$env:SONAR_TOKEN)"
+        "SONAR_TOKEN is set: $env:SONAR_TOKEN"
         if (Test-Path marker.txt) { Get-Content marker.txt } else { 'no marker' }
