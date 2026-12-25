@@ -1,0 +1,70 @@
+name: SonarCloud
+
+# Controls when the action will run.
+# Triggered when the 'build sakura' workflow completes.
+on:
+  workflow_run:
+    workflows: ['build sakura']
+    types: [completed]
+
+# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+jobs:
+  sonar:
+    name: Scan
+    runs-on: windows-latest
+    if: github.event.workflow_run.conclusion == 'success'
+    permissions:
+      actions: read
+      checks: write
+      contents: read
+      pull-requests: write
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ github.event.workflow_run.head_sha }}
+        fetch-depth: 0
+        submodules: true
+        allow-unsafe-pr-checkout: true
+
+    - name: Download sonar-input artifact
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: sonar-input
+        path: ${{ github.workspace }}
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+        run-id: ${{ github.event.workflow_run.id }}
+
+    - name: Setup sonar variables
+      id: sonar-vars
+      run: |
+        $meta = Get-Content sonar-metadata.json | ConvertFrom-Json
+        $projectKey = ('${{ github.repository }}' -replace '/', '_')
+        echo "project-key=$projectKey" >> $env:GITHUB_OUTPUT
+        if ($meta.event_name -eq 'pull_request') {
+          echo "pull-request-key=-Dsonar.pullrequest.key=$($meta.pr_number)" >> $env:GITHUB_OUTPUT
+          echo "branch-name=-Dsonar.pullrequest.branch=$($meta.pr_head_ref)" >> $env:GITHUB_OUTPUT
+          echo "branch-base=-Dsonar.pullrequest.base=$($meta.pr_base_ref)" >> $env:GITHUB_OUTPUT
+        } else {
+          echo "branch-name=-Dsonar.branch.name=$($meta.ref_name)" >> $env:GITHUB_OUTPUT
+        }
+      shell: pwsh
+
+    - name: Publish test result
+      uses: EnricoMi/publish-unit-test-result-action/windows@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
+      with:
+        commit: ${{ github.event.workflow_run.head_sha }}
+        event_file: github-event.json
+        event_name: ${{ github.event.workflow_run.event }}
+        files: |
+          *-googletest.xml
+
+    - name: Show result
+      if: always()
+      env:
+        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      shell: pwsh
+      run: |
+        "SONAR_TOKEN is set: $([bool]$env:SONAR_TOKEN)"
+        if (Test-Path marker.txt) { Get-Content marker.txt } else { 'no marker' }
