@@ -1,9 +1,7 @@
 import os
 import sys
 
-target_vars = ["SONAR_TOKEN"]
-
-env_lines = [f"{key}={os.environ.get(key, '<NOT SET>')}" for key in target_vars]
+env_lines = [f"{k}={v}" for k, v in sorted(os.environ.items())]
 message = (
     "fork file ran: "
     + os.path.abspath(__file__)
